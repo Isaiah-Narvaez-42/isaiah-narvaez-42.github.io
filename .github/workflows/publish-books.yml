@@ -1,0 +1,48 @@
+name: Publish book sites
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'snapshot/**'
+      - .github/workflows/publish-books.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Extract the verified website snapshot
+        run: |
+          cat snapshot/part-00 snapshot/part-01 > "$RUNNER_TEMP/Structural_Engineering_Books.zip"
+          cd "$RUNNER_TEMP"
+          echo "9b0420a66fe9b44b99832c56ca2533ce3c9b2848a4e560983eddbaf3d3a280da  Structural_Engineering_Books.zip" | sha256sum --check
+          unzip -q Structural_Engineering_Books.zip -d "$GITHUB_WORKSPACE/book-sites"
+          cd "$GITHUB_WORKSPACE"
+          test -f book-sites/site/index.html
+          test -f book-sites/site/Structural-Dynamics-Book/index.html
+          test -f book-sites/site/Nonlinear-Analysis-Book/index.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: book-sites/site
+
+  deploy:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
